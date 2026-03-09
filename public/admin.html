@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-content-key="siteTitle">Gtechnohuub</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .admin-section {
+            padding: 40px 8%;
+            min-height: calc(100vh - 80px);
+            background: var(--bg-color);
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .dashboard-header h2 {
+            margin: 0;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--white);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+        }
+
+        .data-table th, .data-table td {
+            padding: 15px 20px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        .data-table th {
+            background-color: var(--primary-color);
+            color: var(--white);
+            font-weight: 600;
+        }
+
+        .data-table tr:hover {
+            background-color: #fcfcfc;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-light);
+        }
+
+        .refresh-btn {
+            background-color: var(--secondary-color);
+            padding: 10px 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav>
+        <h2 class="logo" data-content-key="siteTitle">Gtechnohuub</h2>
+        <ul>
+            <li><a href="index.html">Back to Website</a></li>
+        </ul>
+    </nav>
+    <div style="padding-top: 80px;"></div>
+
+    <div class="admin-section">
+        <!-- Content Management Section -->
+        <div class="dashboard-header">
+            <h2>Website Content Editor</h2>
+            <button class="refresh-btn" onclick="saveContent()">Save Changes</button>
+        </div>
+        
+        <div style="background: var(--white); padding: 20px; border-radius: 10px; box-shadow: var(--shadow-md); margin-bottom: 40px;">
+            <p style="margin-bottom: 20px; color: var(--text-light);">Edit the text below and click Save Changes to instantly update the live website.</p>
+            <form id="contentEditorForm" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <!-- Inputs will be generated here -->
+            </form>
+            <p id="contentSaveResult" style="margin-top: 15px; font-weight: bold;"></p>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid #ddd; margin-bottom: 40px;">
+
+        <!-- Feedback Section (Unchanged) -->
+        <div class="dashboard-header">
+            <h2>Feedback Responses</h2>
+            <button class="refresh-btn" onclick="fetchFeedback()">Refresh Data</button>
+        </div>
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Message</th>
+                </tr>
+            </thead>
+            <tbody id="feedbackTableBody">
+                <!-- Data will be populated here by JavaScript -->
+                <tr>
+                    <td colspan="4" class="empty-state">Loading feedback data...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- Content Management Logic ---
+        let currentContentData = {};
+
+        async function fetchContent() {
+            try {
+                const response = await fetch('/api/content', { cache: 'no-store' });
+                currentContentData = await response.json();
+                renderContentEditor(currentContentData);
+            } catch (error) {
+                console.error("Error fetching content:", error);
+            }
+        }
+
+        function renderContentEditor(data) {
+            const form = document.getElementById('contentEditorForm');
+            form.innerHTML = '';
+            
+            for (const [key, value] of Object.entries(data)) {
+                const div = document.createElement('div');
+                div.style.display = 'flex';
+                div.style.flexDirection = 'column';
+                div.style.gap = '5px';
+                
+                // If it's a long text (like aboutText), use a textarea
+                let inputHtml = '';
+                if (value.length > 60) {
+                    inputHtml = `<textarea name="${key}" rows="4" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-family: inherit;">${value}</textarea>`;
+                } else {
+                    inputHtml = `<input type="text" name="${key}" value="${value}" style="padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-family: inherit;">`;
+                }
+
+                div.innerHTML = `
+                    <label style="font-weight: 500; font-size: 0.9rem; color: var(--primary-color);">${key}</label>
+                    ${inputHtml}
+                `;
+                form.appendChild(div);
+            }
+        }
+
+        async function saveContent() {
+            const form = document.getElementById('contentEditorForm');
+            const resultMsg = document.getElementById('contentSaveResult');
+            const formData = new FormData(form);
+            const newData = Object.fromEntries(formData);
+            
+            resultMsg.textContent = "Saving...";
+            resultMsg.style.color = "orange";
+            
+            try {
+                const response = await fetch('/api/content', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newData)
+                });
+                
+                if (response.ok) {
+                    resultMsg.textContent = "✅ Changes saved successfully! The live website is updated.";
+                    resultMsg.style.color = "green";
+                    setTimeout(() => resultMsg.textContent = "", 4000);
+                } else {
+                    throw new Error("Failed to save");
+                }
+            } catch (error) {
+                console.error("Save error:", error);
+                resultMsg.textContent = "❌ Error saving changes.";
+                resultMsg.style.color = "red";
+            }
+        }
+
+        // --- Feedback Logic (Unchanged) ---
+        async function fetchFeedback() {
+            const tableBody = document.getElementById('feedbackTableBody');
+            tableBody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading feedback data...</td></tr>';
+            
+            try {
+                const response = await fetch('/api/feedback');
+                const data = await response.json();
+                
+                tableBody.innerHTML = ''; // Clear loading
+                
+                if (data.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="4" class="empty-state">No feedback responses received yet.</td></tr>';
+                    return;
+                }
+
+                // Reverse the data to show newest first
+                data.reverse().forEach(item => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${item.date}</td>
+                        <td style="font-weight: 500;">${item.name}</td>
+                        <td><a href="mailto:${item.email}" style="color: var(--primary-color); text-decoration: none;">${item.email}</a></td>
+                        <td>${item.message}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            } catch (error) {
+                console.error("Error fetching feedback:", error);
+                tableBody.innerHTML = '<tr><td colspan="4" class="empty-state" style="color: red;">Failed to load data. Is the Node.js server running?</td></tr>';
+            }
+        }
+
+        // Fetch initially on load
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchFeedback();
+            fetchContent();
+        });
+    </script>
+</body>
+</html>
